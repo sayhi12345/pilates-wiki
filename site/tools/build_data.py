@@ -13,13 +13,13 @@ SITE = ROOT / "site"
 SOURCES = [
     {
         "key": "beginner",
-        "label": "初級",
+        "label": "凱迪拉克初級",
         "exercise_md": ROOT / "wiki" / "exercises" / "cadillac-beginner-exercises.md",
         "ocr": ROOT / "wiki" / "raw" / "cadillac_beginner_ocr_p006-p133.jsonl",
     },
     {
         "key": "intermediate_advanced",
-        "label": "中高階",
+        "label": "凱迪拉克中高階",
         "exercise_md": ROOT / "wiki" / "exercises" / "cadillac-intermediate-advanced-exercises.md",
         "ocr": ROOT / "wiki" / "raw" / "cadillac_intermediate_advanced_ocr_p006-p175.jsonl",
     },
@@ -66,17 +66,15 @@ GROUP_ALIASES = [
 EQUIPMENT_TAGS = [
     "下卷木杆",
     "下卷木桿",
-    "推拉框上面彈簧動作",
-    "推拉框下面彈簧動作",
+    "推拉框",
     "推拉框站姿",
     "臂用彈簧",
     "臂用彈簧站姿動作",
     "腿用彈簧",
     "腿用彈簧側躺練習",
-    "秋千",
-    "秋干",
-    "水平杠垂掛",
-    "毛絨掛帶動作",
+    "鞦韆",
+    "水平槓垂掛",
+    "絨毛掛帶",
     "腳踏桿",
     "彈簧",
     "頭墊",
@@ -94,17 +92,17 @@ ACTION_TAG_RULES = [
     ("旋轉", ["旋轉", "扭轉", "TWIST", "OBLIQUES"]),
     ("側屈", ["側屈", "側彎", "SIDE BEND", "MERMAID"]),
     ("伸展", ["伸展", "EXTENSION", "STRETCH", "SWAN", "DEVELOPE"]),
-    ("屈曲", ["屈曲", "捲曲", "卷曲", "CURL", "ROLL", "CAT"]),
+    ("屈曲", ["屈曲", "捲曲", "卷曲", "CURL", "ROLL", "CAT "]),
     ("推", ["推", "PUSH", "PRESS", "PUNCH"]),
     ("拉", ["拉", "PULL", "ROWING", "EXPANSION"]),
-    ("懸掛", ["懸掛", "HANG", "水平杠"]),
+    ("懸掛", ["懸掛", "HANG", "水平槓垂掛"]),
     ("橋式", ["橋式", "BRIDGE"]),
     ("站姿", ["站姿", "STANDING", "弓步", "LUNGE", "下蹲", "SQUATS"]),
     ("仰臥", ["仰臥", "SUPINE", "ON BACK"]),
-    ("俯臥", ["俯臥", "STOMACH"]),
-    ("側躺", ["側躺", "SIDE-LYING", "側躺練習"]),
+    ("俯臥", ["俯臥", "ON STOMACH"]),
+    ("側躺", ["側躺", "側臥", "SIDE-LYING"]),
     ("盒上", ["盒子", "BOX", "LONG BOX", "SHORT BOX"]),
-    ("跪姿", ["跪", "KNEELING", "KNEE"]),
+    ("跪姿", ["跪", "KNEELING"]),
     ("劈叉", ["劈叉", "SPLITS"]),
     ("腳部系列", ["腳部練習", "FOOTWORK"]),
 ]
@@ -190,7 +188,7 @@ def parse_multiline_field(body: str, label: str) -> str:
         for line in (match.group(2) or "").splitlines()
         if line.strip()
     )
-    return clean_text("\n".join(part for part in [first, continuation] if part), limit=1600)
+    return "\n".join(part for part in [first, continuation] if part)
 
 
 def parse_images(body: str) -> list[str]:
@@ -891,8 +889,9 @@ def exercise_ocr_text(ocr: dict[int, str], start: int, end: int) -> str:
     return "\n".join(ocr.get(page, "") for page in range(start, end + 1))
 
 
-def tags_for(exercise: dict, ocr_text: str) -> list[str]:
-    haystack = f"{exercise['title']} {exercise['english']} {exercise['equipment']} {exercise['summary']} {ocr_text[:900]}".upper()
+def tags_for(exercise: dict) -> list[str]:
+    fields = ("title", "english", "equipment", "summary", "setup", "startPosition")
+    haystack = " ".join(exercise[field] for field in fields).upper()
     tags = [exercise["sourceLabel"]]
     if exercise.get("difficulty"):
         tags.append(exercise["difficulty"])
@@ -900,7 +899,7 @@ def tags_for(exercise: dict, ocr_text: str) -> list[str]:
         tags.append(MUSCLE_LABELS[key])
     for equipment in EQUIPMENT_TAGS:
         if equipment.upper() in haystack:
-            tags.append(opencc(equipment))
+            tags.append(equipment)
     blocked_tags = {"推", "拉", "彈簧"}
     for tag, needles in ACTION_TAG_RULES:
         if any(needle.upper() in haystack for needle in needles):
@@ -910,7 +909,7 @@ def tags_for(exercise: dict, ocr_text: str) -> list[str]:
 
 def build_exercises(source: dict) -> list[dict]:
     markdown = source["exercise_md"].read_text(encoding="utf-8")
-    ocr = read_ocr(source["ocr"])
+    ocr = None
     exercises = []
     for block in section_blocks(markdown):
         title, english = parse_heading(block["heading"])
@@ -923,18 +922,31 @@ def build_exercises(source: dict) -> list[dict]:
         equipment = parse_field(block["body"], "器械/章節")
         summary = clean_summary(parse_field(block["body"], "摘要"))
         images = parse_images(block["body"])
-        full_ocr = exercise_ocr_text(ocr, start, end)
-        setup = parse_multiline_field(block["body"], "器材設置") or extract_setup(full_ocr)
-        start_position = parse_multiline_field(block["body"], "起始姿勢") or extract_start_position(full_ocr)
-        flow = clean_flow_text(
-            parse_multiline_field(block["body"], "動作流程") or extract_flow(full_ocr, title, source["key"])
-        )
-        principles = parse_multiline_field(block["body"], "原理") or extract_principles(full_ocr, title)
-        key_points = parse_multiline_field(block["body"], "要點") or extract_key_points(full_ocr, title)
-        modifications = parse_multiline_field(block["body"], "動作調整") or extract_modifications(full_ocr, title)
-        muscle_keys = group_keys(group_text)
+        setup = parse_multiline_field(block["body"], "器材設置")
+        start_position = parse_multiline_field(block["body"], "起始姿勢")
+        flow = parse_multiline_field(block["body"], "動作流程")
+        principles = parse_multiline_field(block["body"], "原理")
+        key_points = parse_multiline_field(block["body"], "要點")
+        modifications = parse_multiline_field(block["body"], "動作調整")
+        # A reviewed entry may deliberately omit variations. Never mix in raw OCR.
+        if not all((equipment, setup, start_position, flow, principles, key_points)):
+            if ocr is None:
+                ocr = read_ocr(source["ocr"])
+            full_ocr = exercise_ocr_text(ocr, start, end)
+            equipment = equipment or infer_equipment(title, full_ocr)
+            setup = setup or extract_setup(full_ocr)
+            start_position = start_position or extract_start_position(full_ocr)
+            flow = flow or extract_flow(full_ocr, title, source["key"])
+            principles = principles or extract_principles(full_ocr, title)
+            key_points = key_points or extract_key_points(full_ocr, title)
+            modifications = modifications or extract_modifications(full_ocr, title)
+        flow = re.sub(r" *(準備，吸氣[.。…⋯]*) *", r"\n\1\n", flow)
+        flow = re.sub(r"\n+", "\n", flow).strip()
+        muscle_keys = [key for key, label in MUSCLE_LABELS.items() if f"|{label}]]" in group_text]
+        if not muscle_keys:
+            muscle_keys = group_keys(group_text)
         exercise = {
-            "id": slugify(english or title, source["key"]),
+            "id": parse_field(block["body"], "識別碼") or slugify(english or title, source["key"]),
             "source": source["key"],
             "sourceLabel": source["label"],
             "title": title,
@@ -943,7 +955,7 @@ def build_exercises(source: dict) -> list[dict]:
             "pageEnd": end,
             "pageLabel": f"p.{start}" if start == end else f"p.{start}-{end}",
             "difficulty": difficulty or source["label"],
-            "equipment": equipment or infer_equipment(title, full_ocr),
+            "equipment": equipment,
             "muscleKeys": muscle_keys,
             "muscles": [MUSCLE_LABELS[key] for key in muscle_keys],
             "summary": summary,
@@ -955,8 +967,14 @@ def build_exercises(source: dict) -> list[dict]:
             "modifications": modifications,
             "images": images,
         }
-        exercise["tags"] = tags_for(exercise, full_ocr)
+        exercise["tags"] = tags_for(exercise)
         exercises.append(exercise)
+    # Old saved plans resolved a repeated slug to the last entry in the JS Map.
+    seen = set()
+    for item in reversed(exercises):
+        if item["id"] in seen:
+            item["id"] += f"-p{item['pageStart']}"
+        seen.add(item["id"])
     return exercises
 
 

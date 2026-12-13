@@ -157,11 +157,10 @@ function schedulePlanSave(message = "已自動儲存。") {
     try {
       localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(state.plan));
       setPlannerStatus(message);
-      render();
     } catch (error) {
       setPlannerStatus("本機儲存失敗，請先匯出 JSON 備份。");
-      render();
     }
+    els.plannerView.querySelector(".planner-status").textContent = state.plannerStatus;
   }, 160);
 }
 
@@ -259,7 +258,7 @@ function renderTags() {
 function renderActiveTags() {
   els.activeTags.innerHTML = "";
   if (!state.tag) return;
-  const clear = button(`Tag: ${state.tag} ×`, "clear-button", () => {
+  const clear = button(`標籤 · ${state.tag} ×`, "clear-button", () => {
     state.tag = "";
     state.detailOpen = false;
     closeLightbox();
@@ -271,6 +270,7 @@ function renderActiveTags() {
 function renderList(exercises) {
   els.exerciseList.innerHTML = "";
   if (!exercises.length) {
+    state.selectedId = "";
     els.exerciseList.innerHTML = `<div class="empty-state">沒有符合條件的動作</div>`;
     return;
   }
@@ -285,7 +285,7 @@ function renderList(exercises) {
     const tags = exercise.tags.slice(0, 4).map((tag) => `<span class="mini-tag">${escapeHtml(tag)}</span>`).join("");
     row.innerHTML = `
       <button class="row-select" type="button" aria-pressed="${state.selectedId === exercise.id}" title="${escapeAttr(exercise.title)}">
-        <img class="thumb" src="${escapeAttr(exercise.images[0] || "")}" alt="${escapeAttr(exercise.title)}">
+        ${exercise.images.length ? `<img class="thumb" src="${escapeAttr(exercise.images[0])}" alt="">` : '<span class="thumb"></span>'}
         <span class="row-main">
           <span class="row-title">
             <span>${escapeHtml(exercise.title)}</span>
@@ -300,6 +300,7 @@ function renderList(exercises) {
     row.querySelector(".row-select").addEventListener("click", () => {
       state.selectedId = exercise.id;
       state.detailOpen = true;
+      els.exerciseDetail.parentElement.scrollTop = 0;
       closeLightbox();
       render();
     });
@@ -332,7 +333,8 @@ function renderDetail() {
     return;
   }
 
-  const tags = exercise.tags.map((tag) => {
+  const metadata = [...new Set([exercise.sourceLabel, exercise.difficulty, exercise.equipment, exercise.pageLabel])];
+  const tags = exercise.tags.filter((tag) => !metadata.includes(tag)).map((tag) => {
     const active = state.tag === tag ? " is-active" : "";
     return `<button type="button" class="tag-button${active}" data-tag="${escapeAttr(tag)}">${escapeHtml(tag)}</button>`;
   }).join("");
@@ -355,10 +357,9 @@ function renderDetail() {
     <div class="detail-head">
       <button type="button" class="detail-close" aria-label="關閉詳情">×</button>
       <div class="detail-kicker">
-        <span class="meta-chip">${escapeHtml(exercise.sourceLabel)}</span>
-        <span class="meta-chip">${escapeHtml(exercise.difficulty)}</span>
-        <span class="meta-chip">${escapeHtml(exercise.equipment)}</span>
-        <span class="meta-chip">${escapeHtml(exercise.pageLabel)}</span>
+        ${metadata.map((label) => exercise.tags.includes(label)
+          ? `<button type="button" class="tag-button meta-chip${state.tag === label ? " is-active" : ""}" data-tag="${escapeAttr(label)}">${escapeHtml(label)}</button>`
+          : `<span class="meta-chip">${escapeHtml(label)}</span>`).join("")}
       </div>
       <div class="detail-title-row">
         <h2>${escapeHtml(exercise.title)}</h2>
@@ -378,7 +379,7 @@ function renderDetail() {
         <h3>起始姿勢</h3>
         ${renderProse(exercise.startPosition)}
       </section>
-      <section class="info-block">
+      <section class="info-block flow-section">
         <h3>動作流程</h3>
         ${renderProse(exercise.flow)}
       </section>
@@ -440,14 +441,18 @@ function addExerciseToPlan(exerciseId) {
   schedulePlanSave(`已加入「${exercise.title}」。`);
 }
 
-function renderPlanner() {
-  const plan = state.plan;
+function renderDuration() {
   const total = planTotalMinutes();
-  const target = Number(plan.durationTarget) || 0;
+  const target = Number(state.plan.durationTarget) || 0;
   const delta = target ? total - target : 0;
   const deltaText = target
     ? delta === 0 ? "剛好符合目標" : `${Math.abs(delta)} 分鐘${delta > 0 ? "超過" : "未滿"}`
     : "未設定目標";
+  return `<span>目前總長</span><strong>${total} 分鐘</strong><em>${deltaText}</em>`;
+}
+
+function renderPlanner() {
+  const plan = state.plan;
   const tabs = `
     <div class="planner-tabs" role="tablist" aria-label="排課表分頁">
       <button class="planner-tab ${state.plannerTab === "edit" ? "is-active" : ""}" type="button" data-planner-action="tab" data-tab="edit">課表</button>
@@ -480,14 +485,10 @@ function renderPlanner() {
         <span>目標分鐘</span>
         <input type="number" min="0" step="1" value="${escapeAttr(plan.durationTarget)}" data-plan-field="durationTarget">
       </label>
-      <div class="duration-card">
-        <span>目前總長</span>
-        <strong>${total} 分鐘</strong>
-        <em>${escapeHtml(deltaText)}</em>
-      </div>
+      <div class="duration-card">${renderDuration()}</div>
     </div>
 
-    ${state.plannerStatus ? `<div class="planner-status">${escapeHtml(state.plannerStatus)}</div>` : ""}
+    <div class="planner-status" role="status">${escapeHtml(state.plannerStatus)}</div>
 
     ${state.plannerTab === "preview" ? renderPlanPreview() : renderPlanEditor()}
   `;
@@ -532,7 +533,7 @@ function renderPlanItem(item, index) {
         </label>
         <label class="planner-note-field">
           <span>備註</span>
-          <input value="${escapeAttr(item.note)}" data-item-field="note" placeholder="教學重點、節奏或限制">
+          <textarea rows="2" data-item-field="note" placeholder="教學重點、節奏或限制">${escapeHtml(item.note)}</textarea>
         </label>
       </div>
       <details class="advanced-fields">
@@ -557,16 +558,20 @@ function renderPlanItem(item, index) {
   `;
 }
 
+function renderPrintTitle() {
+  return `
+    <h2>${escapeHtml(state.plan.title)}</h2>
+    <p>目標 ${Number(state.plan.durationTarget) || 0} 分鐘 · 目前 ${planTotalMinutes()} 分鐘</p>
+  `;
+}
+
 function renderPlanPreview() {
   if (!state.plan.items.some((item) => item.id === state.previewExpandedItemId)) {
     state.previewExpandedItemId = "";
   }
   return `
     <div class="plan-preview">
-      <div class="print-title">
-        <h2>${escapeHtml(state.plan.title)}</h2>
-        <p>目標 ${Number(state.plan.durationTarget) || 0} 分鐘 · 目前 ${planTotalMinutes()} 分鐘</p>
-      </div>
+      <div class="print-title">${renderPrintTitle()}</div>
       ${state.plan.items.length ? `
         <section class="print-section">
           <h3>課表順序 · ${state.plan.items.length} 個動作</h3>
@@ -594,10 +599,10 @@ function renderPreviewItem(item, index) {
         <span class="preview-toggle">${expanded ? "收合" : "展開"}</span>
       </button>
       <div class="preview-item-notes">
-        ${item.note ? `<p>${escapeHtml(item.note)}</p>` : ""}
-        ${item.apparatusSetup ? `<p><b>器材設定：</b>${escapeHtml(item.apparatusSetup)}</p>` : ""}
-        ${item.cues ? `<p><b>教學提示：</b>${escapeHtml(item.cues)}</p>` : ""}
-        ${item.alternatives ? `<p><b>替代動作：</b>${escapeHtml(item.alternatives)}</p>` : ""}
+        ${item.note ? `<div>${renderProse(item.note)}</div>` : ""}
+        ${item.apparatusSetup && (!expanded || !exercise) ? `<div><b>器材設定</b>${renderProse(item.apparatusSetup)}</div>` : ""}
+        ${item.cues ? `<div><b>教學提示</b>${renderProse(item.cues)}</div>` : ""}
+        ${item.alternatives ? `<div><b>替代動作</b>${renderProse(item.alternatives)}</div>` : ""}
       </div>
       <div class="preview-item-actions">
         ${exercise ? `<button class="preview-open-exercise" type="button" data-planner-action="open-exercise" data-exercise-id="${escapeAttr(exercise.id)}">查看動作</button>` : ""}
@@ -629,7 +634,7 @@ function renderPreviewExerciseDetail(item, exercise) {
           <h4>起始姿勢</h4>
           ${renderProse(exercise.startPosition || "")}
         </section>
-        <section>
+        <section class="flow-section">
           <h4>動作流程</h4>
           ${renderProse(exercise.flow || "")}
         </section>
@@ -646,7 +651,10 @@ function updatePlanField(field, value) {
     state.plan[field] = value;
   }
   schedulePlanSave();
-  render();
+  els.plannerView.querySelector(".duration-card").innerHTML = renderDuration();
+  if (state.plannerTab === "preview") {
+    els.plannerView.querySelector(".print-title").innerHTML = renderPrintTitle();
+  }
 }
 
 function updatePlanItem(itemId, field, value) {
@@ -654,7 +662,10 @@ function updatePlanItem(itemId, field, value) {
   if (!item) return;
   item[field] = field === "minutes" ? sanitizeMinutes(value, "") : value;
   schedulePlanSave();
-  render();
+  if (field === "minutes") {
+    els.plannerView.querySelector(".duration-card").innerHTML = renderDuration();
+    els.plannerCount.textContent = `課表 ${planTotalMinutes()} 分`;
+  }
 }
 
 function reorderPlanItem(draggedId, targetId) {
@@ -773,10 +784,17 @@ function handlePlannerAction(action, target) {
       return;
     }
     state.mode = "index";
+    if (!filteredExercises().some((exercise) => exercise.id === exerciseId)) {
+      state.tag = "";
+      state.muscle = "all";
+      state.query = els.searchInput.value = "";
+      state.source = els.sourceFilter.value = "all";
+    }
     state.selectedId = exerciseId;
     state.detailOpen = true;
     closeLightbox();
     render();
+    els.exerciseDetail.parentElement.scrollTop = 0;
     return;
   }
   if (action === "open-tag") {
@@ -913,43 +931,41 @@ function escapeAttr(value) {
 }
 
 function proseSentences(value) {
-  const text = String(value || "")
-    .replace(/\s+/g, " ")
-    .replace(/\s*(?:[•・·]\s*)?(準備，吸氣[.。…⋯：:•]*)\s*/g, "\n$1\n")
-    .trim();
-  if (!text) return [];
-  return text.split(/\n+/).flatMap((segment) => (
-    segment.match(/[^。！？!?；;…⋯]+[。！？!?；;…⋯]?/g)?.map((part) => part.trim()).filter(Boolean) || []
-  ));
+  return String(value || "")
+    .replace(/(?:^[ \t]*(?:\d+\.|[-*•])[ \t]+)?(?:\*\*準備，吸氣[.。…⋯]*\*\*|準備，吸氣)[.。…⋯]*/gm, "\n$&\n")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
 }
 
 function proseSentenceClass(sentence) {
-  const classes = ["prose-sentence"];
-  if (/(?:每(?:側|個方向)|整套動作)?重複練習[^。！？!?；;]*?次|整套動作練習[^。！？!?；;]*?組/.test(sentence)) {
-    classes.push("is-repetition-cue");
-  }
-  return classes.join(" ");
+  return /重複練習|整套動作練習/.test(sentence)
+    ? "prose-sentence is-repetition-cue" : "prose-sentence";
 }
 
 function renderHighlightedSentence(sentence) {
-  const breathCuePattern = /\S*(?:吸氣|呼氣)\S*/g;
-  let html = "";
-  let lastIndex = 0;
-  for (const match of sentence.matchAll(breathCuePattern)) {
-    html += escapeHtml(sentence.slice(lastIndex, match.index));
-    html += `<mark class="breath-cue">${escapeHtml(match[0])}</mark>`;
-    lastIndex = match.index + match[0].length;
-  }
-  return html + escapeHtml(sentence.slice(lastIndex));
+  return escapeHtml(sentence)
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/準備，吸氣|吸氣|呼氣/g, '<mark class="breath-cue">$&</mark>');
 }
 
 function renderProse(value) {
-  const sentences = proseSentences(value);
-  return `
-    <div class="prose-text">
-      ${sentences.map((sentence) => `<span class="${proseSentenceClass(sentence)}">${renderHighlightedSentence(sentence)}</span>`).join("")}
-    </div>
-  `;
+  const blocks = [];
+  let list = "";
+  for (const line of proseSentences(value)) {
+    const marker = line.match(/^(\d+\.|[-*•])\s+/);
+    const next = marker ? (/^\d/.test(marker[1]) ? "ol" : "ul") : "";
+    if (list !== next) {
+      if (list) blocks.push(`</${list}>`);
+      list = next;
+      if (list) blocks.push(`<${list}>`);
+    }
+    const tag = list ? "li" : "p";
+    const text = marker ? line.slice(marker[0].length) : line;
+    blocks.push(`<${tag} class="${proseSentenceClass(text)}">${renderHighlightedSentence(text)}</${tag}>`);
+  }
+  if (list) blocks.push(`</${list}>`);
+  return `<div class="prose-text">${blocks.join("")}</div>`;
 }
 
 els.searchInput.addEventListener("input", (event) => {
@@ -1067,12 +1083,14 @@ els.plannerView.addEventListener("change", (event) => {
   const target = event.target;
   if (target.matches("[data-plan-field]")) {
     updatePlanField(target.dataset.planField, target.value);
+    if (target.type === "number") target.value = state.plan.durationTarget;
     return;
   }
   if (target.matches("[data-item-field]")) {
     const item = target.closest("[data-item-id]");
     if (!item) return;
     updatePlanItem(item.dataset.itemId, target.dataset.itemField, target.value);
+    if (target.type === "number") target.value = sanitizeMinutes(target.value);
   }
 });
 
