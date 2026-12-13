@@ -18,6 +18,7 @@ class SiteTest(unittest.TestCase):
             self.assertEqual(data, build_data.build_payload())
         for item in exercises:
             with self.subTest(exercise=item["id"]):
+                self.assertTrue(item["images"], "Missing exercise illustrations")
                 for image in item["images"]:
                     self.assertTrue((ROOT / "site" / image).is_file(), image)
                     page = int(re.search(r"/p(\d+)_", image)[1])

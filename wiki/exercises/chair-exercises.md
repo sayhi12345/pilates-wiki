@@ -351,6 +351,14 @@
 - 要點：
   - 軀幹直立，支撐膝朝向腳掌中心。
 - OCR 原文摘錄：目標肌肉：以腹橫肌擠壓腹部，穩定腰骨盆部位；以深層骨盆底 肌輔助腹橫肌運動；等長收縮腹斜肌和豎脊肌，以使軀幹保持中 立位；利用腹斜肌和多裂肌阻止身體旋轉；等長收縮支撐腿的股 四頭肌，以使穩定姿勢；離心收縮動作腿的股四頭肌，以使膝部 彎曲，並在膝部伸展時，向心收縮上述肌肉；利用外旋肌群，以 保持兩側髖部外旋；肩胛骨穩定肌群
+- 動作圖：
+  - ![](../assets/chair_actions/p056_action_01.jpg)
+  - ![](../assets/chair_actions/p056_action_02.jpg)
+  - ![](../assets/chair_actions/p056_action_03.jpg)
+  - ![](../assets/chair_actions/p056_action_04.jpg)
+  - ![](../assets/chair_actions/p056_action_05.jpg)
+  - ![](../assets/chair_actions/p056_action_06.jpg)
+  - ![](../assets/chair_actions/p057_action_01.jpg)
 
 ## 後向下階 (BACKWARD STEP DOWN)
 

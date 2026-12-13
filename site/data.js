@@ -8260,7 +8260,15 @@ window.PILATES_DATA = {
       "principles": "**目標肌肉與動作控制**　支撐腿股四頭肌控制下降並穩住膝蓋，腹斜肌協助防止軀幹旋轉。",
       "keyPoints": "- 軀幹直立，支撐膝朝向腳掌中心。",
       "modifications": "",
-      "images": [],
+      "images": [
+        "../wiki/assets/chair_actions/p056_action_01.jpg",
+        "../wiki/assets/chair_actions/p056_action_02.jpg",
+        "../wiki/assets/chair_actions/p056_action_03.jpg",
+        "../wiki/assets/chair_actions/p056_action_04.jpg",
+        "../wiki/assets/chair_actions/p056_action_05.jpg",
+        "../wiki/assets/chair_actions/p056_action_06.jpg",
+        "../wiki/assets/chair_actions/p057_action_01.jpg"
+      ],
       "tags": [
         "平衡椅",
         "中級",
