@@ -205,6 +205,25 @@ applyDraft.addEventListener("click", () => {
 
 const player = document.getElementById("player");
 const lesson = document.getElementById("lesson");
+const FLOW_STORAGE_KEY = "pilatesWiki.lessonFlowOpen";
+let flowOpen = true;
+try {
+  flowOpen = localStorage.getItem(FLOW_STORAGE_KEY) !== "false";
+} catch {
+  // Keep the default when browser storage is blocked.
+}
+
+lesson.addEventListener("toggle", event => {
+  const flow = event.target;
+  if (!flow.matches(".lesson-flow") || flow.open === flowOpen) return;
+  flowOpen = flow.open;
+  try {
+    localStorage.setItem(FLOW_STORAGE_KEY, String(flowOpen));
+  } catch {
+    // The preference still applies until the page is reloaded.
+  }
+}, true);
+
 const voice = document.getElementById("voice");
 const pause = document.getElementById("pause");
 const progress = document.getElementById("classProgress");
@@ -302,7 +321,7 @@ function showExercise() {
         ${item.note ? renderProse(item.note) : ""}
         ${setup ? `<h3>器材設定</h3>${renderProse(setup)}` : ""}
         <h3>教學提示</h3>${renderProse(item.cues || exercise?.keyPoints || "未填寫")}
-        ${exercise ? `<details><summary>動作流程</summary>${renderProse(exercise.flow)}</details>` : ""}
+        ${exercise ? `<details class="lesson-flow" ${flowOpen ? "open" : ""}><summary>動作流程</summary>${renderProse(exercise.flow)}</details>` : ""}
         ${item.alternatives ? `<h3>替代動作</h3>${renderProse(item.alternatives)}` : ""}
         <aside><strong>${next ? "下一個 · " + escapeHtml(upcoming?.title || next.exerciseTitleSnapshot) : "最後一個動作"}${next?.side ? " · " + next.side : ""}</strong>
           ${setup && nextSetup && renderSetupChange(item, next) || (nextSetup ? renderProse(nextSetup) : "")}
