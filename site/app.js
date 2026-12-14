@@ -80,12 +80,16 @@ function normalizePlan(raw) {
     if (exerciseId && !exercise) {
       warnings.push("部分動作在目前動作庫中找不到。");
     }
+    // Older generated plans stored the section name as the entire note.
+    const legacyPhase = item.phase === undefined && planPhases.includes(item.note);
     return {
       id: String(item.id || uid("item")),
       exerciseId,
       exerciseTitleSnapshot: String(item.exerciseTitleSnapshot || exercise?.title || "動作庫中找不到"),
       minutes: sanitizeMinutes(item.minutes),
-      note: String(item.note || ""),
+      phase: legacyPhase ? item.note : planPhases.includes(item.phase) ? item.phase : "",
+      side: planSides.includes(item.side) ? item.side : "",
+      note: legacyPhase ? "" : String(item.note || ""),
       cues: String(item.cues || ""),
       apparatusSetup: String(item.apparatusSetup || ""),
       alternatives: String(item.alternatives || ""),
@@ -431,6 +435,7 @@ function planItem(exercise, minutes = "") {
     exerciseId: exercise.id,
     exerciseTitleSnapshot: exercise.title,
     minutes,
+    phase: "",
     note: "",
     cues: "",
     apparatusSetup: exercise.setup || "",
@@ -458,6 +463,7 @@ function renderDuration() {
 
 function renderPlanner() {
   const plan = state.plan;
+  const showAnalysis = document.getElementById("planAnalysis")?.open ?? true;
   const tabs = `
     <div class="planner-tabs" role="tablist" aria-label="排課表分頁">
       <button class="planner-tab ${state.plannerTab === "edit" ? "is-active" : ""}" type="button" data-planner-action="tab" data-tab="edit">課表</button>
@@ -501,6 +507,10 @@ function renderPlanner() {
     </div>
 
     <div class="planner-status" role="status">${escapeHtml(state.plannerStatus)}</div>
+    ${plan.items.length ? `<details id="planAnalysis" ${showAnalysis ? "open" : ""}>
+      <summary>課表分析</summary>
+      <div>${renderAnalysis(plan.items, plan.durationTarget)}</div>
+    </details>` : ""}
 
     ${state.plannerTab === "preview" ? renderPlanPreview() : renderPlanEditor()}
   `;
@@ -524,7 +534,14 @@ function renderPlanItem(item, index) {
   const subtitle = exercise ? `${exercise.english || exercise.equipment} · ${exercise.pageLabel}` : "動作庫中找不到";
   const image = exercise?.images?.[0] || "";
   const missing = exercise ? "" : `<span class="planner-warning">動作庫中找不到</span>`;
+  const select = (field, label, empty, values) => `<label>${label}
+    <select data-item-field="${field}">
+      <option value="">${empty}</option>
+      ${values.map(value => `<option ${item[field] === value ? "selected" : ""}>${value}</option>`).join("")}
+    </select>
+  </label>`;
   return `
+    ${index ? `<div class="plan-transition">${renderSetupChange(state.plan.items[index - 1], item)}</div>` : ""}
     <article class="planner-item ${state.draggedItemId === item.id ? "is-dragging" : ""}" data-item-id="${escapeAttr(item.id)}" draggable="true">
       <div class="planner-drag-row">
         <span class="drag-handle" aria-hidden="true">⋮⋮</span>
@@ -543,6 +560,8 @@ function renderPlanItem(item, index) {
           <span>分鐘</span>
           <input type="number" min="0" step="1" value="${escapeAttr(item.minutes)}" data-item-field="minutes">
         </label>
+        ${select("phase", "課程階段", "未分類", planPhases)}
+        ${select("side", "練習側別", "未標示", planSides)}
         <label class="planner-note-field">
           <span>備註</span>
           <textarea rows="2" data-item-field="note" placeholder="教學重點、節奏或限制">${escapeHtml(item.note)}</textarea>
@@ -601,11 +620,12 @@ function renderPreviewItem(item, index) {
   const expanded = state.previewExpandedItemId === item.id;
   const minutes = item.minutes ? ` · ${escapeHtml(item.minutes)} 分鐘` : "";
   return `
+    ${renderSetupChange(state.plan.items[index - 1], item)}
     <article class="preview-item ${expanded ? "is-expanded" : ""}">
       <button class="preview-item-summary" type="button" data-planner-action="toggle-preview-item" data-item-id="${escapeAttr(item.id)}" aria-expanded="${expanded}">
         ${image ? `<img src="${escapeAttr(image)}" alt="${escapeAttr(title)}">` : `<span class="preview-image-empty"></span>`}
         <span class="preview-copy">
-          <strong>${index + 1}. ${escapeHtml(title)}${minutes}</strong>
+          <strong>${index + 1}. ${escapeHtml(title)}${minutes}${item.phase ? " · " + item.phase : ""}${item.side ? " · " + item.side : ""}</strong>
           ${exercise ? `<span>${escapeHtml(exercise.english || exercise.equipment)} · ${escapeHtml(exercise.pageLabel)}</span>` : ""}
         </span>
         <span class="preview-toggle">${expanded ? "收合" : "展開"}</span>
@@ -659,6 +679,7 @@ function renderPreviewExerciseDetail(item, exercise) {
 function updatePlanField(field, value) {
   if (field === "durationTarget") {
     state.plan.durationTarget = sanitizeMinutes(value, "");
+    updateAnalysis();
   } else {
     state.plan[field] = value;
   }
@@ -669,11 +690,29 @@ function updatePlanField(field, value) {
   }
 }
 
+function updateAnalysis() {
+  const panel = document.querySelector("#planAnalysis > div");
+  if (!panel) return;
+  const expanded = panel.querySelector("details")?.open;
+  panel.innerHTML = renderAnalysis(state.plan.items, state.plan.durationTarget);
+  const checks = panel.querySelector("details");
+  if (checks && expanded) checks.open = true;
+}
+
 function updatePlanItem(itemId, field, value) {
   const item = state.plan.items.find((candidate) => candidate.id === itemId);
   if (!item) return;
   item[field] = field === "minutes" ? sanitizeMinutes(value, "") : value;
   schedulePlanSave();
+  if (["minutes", "phase", "side", "apparatusSetup"].includes(field)) updateAnalysis();
+  if (field === "apparatusSetup") {
+    const { items } = state.plan;
+    const index = items.indexOf(item);
+    const transitions = els.plannerView.querySelectorAll(".plan-transition");
+    for (const i of [index - 1, index]) {
+      if (transitions[i]) transitions[i].innerHTML = renderSetupChange(items[i], items[i + 1]);
+    }
+  }
   if (field === "minutes") {
     els.plannerView.querySelector(".duration-card").innerHTML = renderDuration();
     els.plannerCount.textContent = `課表 ${planTotalMinutes()} 分`;
@@ -686,7 +725,7 @@ function reorderPlanItem(draggedId, targetId) {
   const fromIndex = items.findIndex((item) => item.id === draggedId);
   const toIndex = items.findIndex((item) => item.id === targetId);
   if (fromIndex < 0 || toIndex < 0) return;
-  if (items[fromIndex].phase !== items[toIndex].phase) return;
+  if (assistant.open && items[fromIndex].phase !== items[toIndex].phase) return;
   const [item] = items.splice(fromIndex, 1);
   items.splice(toIndex, 0, item);
   state.draggedItemId = "";
@@ -1109,18 +1148,17 @@ els.plannerPanel.addEventListener("pointercancel", () => {
   endPointerDrag();
 });
 
-els.plannerView.addEventListener("change", (event) => {
+els.plannerView.addEventListener("input", (event) => {
   const target = event.target;
+  if (target.type === "number" && Number(target.value) < 0) target.value = "";
   if (target.matches("[data-plan-field]")) {
     updatePlanField(target.dataset.planField, target.value);
-    if (target.type === "number") target.value = state.plan.durationTarget;
     return;
   }
   if (target.matches("[data-item-field]")) {
     const item = target.closest("[data-item-id]");
     if (!item) return;
     updatePlanItem(item.dataset.itemId, target.dataset.itemField, target.value);
-    if (target.type === "number") target.value = sanitizeMinutes(target.value);
   }
 });
 

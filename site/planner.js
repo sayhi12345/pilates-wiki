@@ -149,11 +149,15 @@ criteria.addEventListener("submit", event => {
 
 function renderDraft() {
   const used = new Set(draft.map(item => item.exerciseId));
-  draftList.innerHTML = draft.map((item, i) => {
+  const expanded = draftList.querySelector(".draft-analysis")?.open;
+  draftList.innerHTML = `<details class="draft-analysis" ${expanded ? "open" : ""}>
+    <summary>查看草稿分析</summary>${renderAnalysis(draft, options.minutes)}
+  </details>` + draft.map((item, i) => {
     const e = byId.get(item.exerciseId);
     const choices = pools[item.phase].filter(other => other === e || !used.has(other.id));
     return `
       ${draft[i - 1]?.phase !== item.phase ? `<h3>${item.phase}</h3>` : ""}
+      ${renderSetupChange(draft[i - 1], item, true)}
       <div class="planner-item" draggable="true" data-item-id="${escapeAttr(item.id)}">
         <span class="drag-handle" aria-hidden="true">⋮⋮</span>
         <img src="${escapeAttr(e.images[0])}" alt="">
@@ -191,7 +195,7 @@ applyDraft.addEventListener("click", () => {
   state.plan = {
     ...createDefaultPlan(), title: `${machine}${level} · ${people === 1 ? "一對一" : people + " 人課"} · ${minutes} 分鐘`,
     durationTarget: minutes,
-    items: draft.map(item => ({ ...planItem(byId.get(item.exerciseId), item.minutes), note: item.phase })),
+    items: draft.map(item => ({ ...planItem(byId.get(item.exerciseId), item.minutes), phase: item.phase })),
   };
   assistant.close();
   state.plannerTab = "edit";
@@ -281,14 +285,14 @@ function showExercise() {
     announce("課程完成");
     return;
   }
-  const setup = item.apparatusSetup || exercise?.setup;
-  const nextSetup = next?.apparatusSetup || upcoming?.setup;
+  const setup = item.apparatusSetup?.trim() || exercise?.setup;
+  const nextSetup = next?.apparatusSetup?.trim() || upcoming?.setup;
   document.getElementById("previous").disabled = index === 0;
   document.getElementById("next").textContent = next ? "下一個" : "完成";
   lesson.innerHTML = `
     <article>
       <div class="lesson-heading" aria-live="polite">
-        <b>動作 ${index + 1} / ${items.length}</b>
+        <b>動作 ${index + 1} / ${items.length}${item.phase ? " · " + item.phase : ""}${item.side ? " · " + item.side : ""}</b>
         <h2>${escapeHtml(title)}</h2>
         <span>${escapeHtml(exercise?.english || "動作庫中找不到")}</span>
       </div>
@@ -300,8 +304,8 @@ function showExercise() {
         <h3>教學提示</h3>${renderProse(item.cues || exercise?.keyPoints || "未填寫")}
         ${exercise ? `<details><summary>動作流程</summary>${renderProse(exercise.flow)}</details>` : ""}
         ${item.alternatives ? `<h3>替代動作</h3>${renderProse(item.alternatives)}` : ""}
-        <aside><strong>${next ? "下一個 · " + escapeHtml(upcoming?.title || next.exerciseTitleSnapshot) : "最後一個動作"}</strong>
-          ${nextSetup ? renderProse(nextSetup) : ""}
+        <aside><strong>${next ? "下一個 · " + escapeHtml(upcoming?.title || next.exerciseTitleSnapshot) : "最後一個動作"}${next?.side ? " · " + next.side : ""}</strong>
+          ${setup && nextSetup && renderSetupChange(item, next) || (nextSetup ? renderProse(nextSetup) : "")}
         </aside>
       </div>
     </article>`;
