@@ -64,8 +64,62 @@
 
       <section class="planner-panel" aria-label="排課表">
         <article id="plannerView" class="planner"></article>
+        <dialog id="assistant" aria-labelledby="assistantTitle">
+          <header class="class-bar">
+            <h2 id="assistantTitle">智慧排課助手</h2>
+            <form method="dialog"><button class="planner-action">取消</button></form>
+          </header>
+          <div class="draft-layout">
+            <form id="criteria">
+              <div class="draft-fields">
+                <label>課程分鐘<input name="minutes" required type="number" min="3" step="1"></label>
+                <label>課程人數<input name="people" required type="number" min="1" step="1" value="1"></label>
+                <label>器械<select name="machine"><option>塑身機</option><option>凱迪拉克</option><option>平衡椅</option></select></label>
+                <label>主訓練難度<select name="level"><option>初級</option><option>中級</option><option>高階</option></select></label>
+              </div>
+              <fieldset id="targets"><legend>訓練目標（可複選，留空不限）</legend></fieldset>
+              <fieldset><legend>課程結構</legend>
+                <label><input type="checkbox" name="warm" checked>暖身</label>
+                <label><input type="checkbox" checked disabled>主訓練</label>
+                <label><input type="checkbox" name="cool" checked>收操</label>
+              </fieldset>
+              <label><input type="checkbox" name="groupSetup" checked>優先減少器材切換</label>
+              <p>暖身與收操從基礎動作挑選。多人課降低換動作頻率，略過設定中明示需協助或監督的項目。請教練確認人力、器材及適用性。</p>
+              <button class="planner-action is-primary">產生草稿</button>
+            </form>
+            <section class="draft-result" aria-label="課表草稿">
+              <div id="draftList"></div>
+            </section>
+          </div>
+          <footer class="class-bar">
+            <span id="draftStatus" role="status"></span>
+            <button id="applyDraft" class="planner-action is-primary" disabled>套用課表</button>
+          </footer>
+        </dialog>
       </section>
     </main>
+
+    <dialog id="player" aria-label="課表播放">
+      <header class="class-bar">
+        <strong id="className"></strong>
+        <label><input id="voice" type="checkbox">語音提醒</label>
+        <form method="dialog"><button class="planner-action">退出</button></form>
+      </header>
+      <progress id="classProgress" aria-label="課程進度"></progress>
+      <div id="lesson"></div>
+      <footer>
+        <div class="clock-row">
+          <strong id="countdown" role="timer"></strong>
+          <div>全課剩餘 <b id="remaining"></b><small id="wakeStatus"></small></div>
+        </div>
+        <div class="transport">
+          <button id="previous">上一個</button>
+          <button id="pause">暫停</button>
+          <button id="extend">＋30 秒</button>
+          <button id="next">下一個</button>
+        </div>
+      </footer>
+    </dialog>
 
     <input id="planImportInput" type="file" accept="application/json,.json" hidden>
 
@@ -81,5 +135,6 @@
 
     <script src="./data.js"></script>
     <script src="./app.js"></script>
+    <script src="./planner.js"></script>
   </body>
 </html>

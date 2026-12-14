@@ -38,6 +38,7 @@ const els = {
   activeTags: document.getElementById("activeTags"),
   exerciseList: document.getElementById("exerciseList"),
   exerciseDetail: document.getElementById("exerciseDetail"),
+  plannerPanel: document.querySelector(".planner-panel"),
   plannerView: document.getElementById("plannerView"),
   planImportInput: document.getElementById("planImportInput"),
   searchInput: document.getElementById("searchInput"),
@@ -424,19 +425,23 @@ function renderDetail() {
   });
 }
 
-function addExerciseToPlan(exerciseId) {
-  const exercise = byId.get(exerciseId);
-  if (!exercise) return;
-  state.plan.items.push({
+function planItem(exercise, minutes = "") {
+  return {
     id: uid("item"),
-    exerciseId,
+    exerciseId: exercise.id,
     exerciseTitleSnapshot: exercise.title,
-    minutes: "",
+    minutes,
     note: "",
     cues: "",
     apparatusSetup: exercise.setup || "",
     alternatives: "",
-  });
+  };
+}
+
+function addExerciseToPlan(exerciseId) {
+  const exercise = byId.get(exerciseId);
+  if (!exercise) return;
+  state.plan.items.push(planItem(exercise));
   setPlannerStatus(`已加入「${exercise.title}」。`);
   schedulePlanSave(`已加入「${exercise.title}」。`);
 }
@@ -474,7 +479,14 @@ function renderPlanner() {
       </div>
     </div>
 
-    ${tabs}
+    <div class="class-tools">
+      ${tabs}
+      <div class="planner-actions">
+        <button class="planner-action" data-planner-action="assist">智慧排課助手</button>
+        <button class="planner-action" data-planner-action="balance" ${plan.items.length ? "" : "disabled"}>平均分配時間</button>
+        <button class="planner-action is-primary" data-planner-action="play" ${plan.items.length ? "" : "disabled"}>▶ 開始上課</button>
+      </div>
+    </div>
 
     <div class="planner-summary">
       <label>
@@ -500,7 +512,7 @@ function renderPlanEditor() {
       <div class="planner-list">
         ${state.plan.items.length
           ? state.plan.items.map((item, index) => renderPlanItem(item, index)).join("")
-          : `<div class="empty-state">課表還沒有任何動作，請從動作索引加入。</div>`}
+          : `<div class="empty-state">從動作索引加入動作，或用智慧排課助手產生草稿。</div>`}
       </div>
     </div>
   `;
@@ -670,18 +682,21 @@ function updatePlanItem(itemId, field, value) {
 
 function reorderPlanItem(draggedId, targetId) {
   if (!draggedId || !targetId || draggedId === targetId) return;
-  const fromIndex = state.plan.items.findIndex((item) => item.id === draggedId);
-  const toIndex = state.plan.items.findIndex((item) => item.id === targetId);
+  const items = assistant.open ? draft : state.plan.items;
+  const fromIndex = items.findIndex((item) => item.id === draggedId);
+  const toIndex = items.findIndex((item) => item.id === targetId);
   if (fromIndex < 0 || toIndex < 0) return;
-  const [item] = state.plan.items.splice(fromIndex, 1);
-  state.plan.items.splice(toIndex, 0, item);
+  if (items[fromIndex].phase !== items[toIndex].phase) return;
+  const [item] = items.splice(fromIndex, 1);
+  items.splice(toIndex, 0, item);
   state.draggedItemId = "";
+  if (assistant.open) return renderDraft();
   schedulePlanSave();
   render();
 }
 
 function clearPlannerDropTargets() {
-  els.plannerView.querySelectorAll(".is-drop-target").forEach((item) => {
+  els.plannerPanel.querySelectorAll(".is-drop-target").forEach((item) => {
     item.classList.remove("is-drop-target");
   });
 }
@@ -695,7 +710,8 @@ function endPointerDrag(targetId = "") {
     reorderPlanItem(draggedId, targetId);
     return;
   }
-  render();
+  if (assistant.open) renderDraft();
+  else render();
 }
 
 function removePlanItem(itemId) {
@@ -765,6 +781,19 @@ function sharePlan() {
 }
 
 function handlePlannerAction(action, target) {
+  if (action === "assist") return openAssistant();
+  if (action === "play") return startClass();
+  if (action === "balance") {
+    const { items, durationTarget } = state.plan;
+    if (!Number.isInteger(durationTarget) || durationTarget < items.length) {
+      return window.alert("請設定整數目標分鐘，每個動作至少 1 分鐘。");
+    }
+    if (items.some(item => item.minutes) && !window.confirm("依目標分鐘重新分配所有動作時間？")) return;
+    distributeTime(items, durationTarget);
+    schedulePlanSave();
+    render();
+    return;
+  }
   if (action === "tab") {
     state.plannerTab = target.dataset.tab || "edit";
     render();
@@ -1003,7 +1032,7 @@ els.plannerView.addEventListener("click", (event) => {
   handlePlannerAction(actionTarget.dataset.plannerAction, actionTarget);
 });
 
-els.plannerView.addEventListener("dragstart", (event) => {
+els.plannerPanel.addEventListener("dragstart", (event) => {
   const item = event.target.closest(".planner-item");
   if (!item) return;
   state.draggedItemId = item.dataset.itemId || "";
@@ -1012,7 +1041,7 @@ els.plannerView.addEventListener("dragstart", (event) => {
   item.classList.add("is-dragging");
 });
 
-els.plannerView.addEventListener("dragover", (event) => {
+els.plannerPanel.addEventListener("dragover", (event) => {
   const item = event.target.closest(".planner-item");
   if (!item || !state.draggedItemId || item.dataset.itemId === state.draggedItemId) return;
   event.preventDefault();
@@ -1020,29 +1049,30 @@ els.plannerView.addEventListener("dragover", (event) => {
   item.classList.add("is-drop-target");
 });
 
-els.plannerView.addEventListener("dragleave", (event) => {
+els.plannerPanel.addEventListener("dragleave", (event) => {
   event.target.closest(".planner-item")?.classList.remove("is-drop-target");
 });
 
-els.plannerView.addEventListener("drop", (event) => {
+els.plannerPanel.addEventListener("drop", (event) => {
   const item = event.target.closest(".planner-item");
   if (!item) return;
   event.preventDefault();
   reorderPlanItem(state.draggedItemId || event.dataTransfer.getData("text/plain"), item.dataset.itemId);
 });
 
-els.plannerView.addEventListener("dragend", () => {
+els.plannerPanel.addEventListener("dragend", () => {
   state.draggedItemId = "";
-  els.plannerView.querySelectorAll(".is-dragging, .is-drop-target").forEach((item) => {
+  els.plannerPanel.querySelectorAll(".is-dragging, .is-drop-target").forEach((item) => {
     item.classList.remove("is-dragging", "is-drop-target");
   });
 });
 
-els.plannerView.addEventListener("pointerdown", (event) => {
+els.plannerPanel.addEventListener("pointerdown", (event) => {
   const handle = event.target.closest(".drag-handle");
   if (!handle) return;
   const item = handle.closest(".planner-item");
   if (!item) return;
+  event.preventDefault();
   pointerDrag = {
     itemId: item.dataset.itemId || "",
     pointerId: event.pointerId,
@@ -1053,7 +1083,7 @@ els.plannerView.addEventListener("pointerdown", (event) => {
   handle.setPointerCapture?.(event.pointerId);
 });
 
-els.plannerView.addEventListener("pointermove", (event) => {
+els.plannerPanel.addEventListener("pointermove", (event) => {
   if (!pointerDrag) return;
   event.preventDefault();
   const element = document.elementFromPoint(event.clientX, event.clientY);
@@ -1067,14 +1097,14 @@ els.plannerView.addEventListener("pointermove", (event) => {
   item.classList.add("is-drop-target");
 });
 
-els.plannerView.addEventListener("pointerup", (event) => {
+els.plannerPanel.addEventListener("pointerup", (event) => {
   if (!pointerDrag) return;
   const targetId = pointerDrag.targetId;
   event.target.releasePointerCapture?.(event.pointerId);
   endPointerDrag(targetId);
 });
 
-els.plannerView.addEventListener("pointercancel", () => {
+els.plannerPanel.addEventListener("pointercancel", () => {
   if (!pointerDrag) return;
   endPointerDrag();
 });

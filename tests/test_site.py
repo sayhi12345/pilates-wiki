@@ -67,3 +67,6 @@ process.stdout.write(renderProse("**前引**\n準備，吸氣⋯呼氣，回正\
         self.assertIn("呼氣</mark>，回正</p>", html)
         self.assertIn("吸氣</mark>，重複</p>", html)
         self.assertNotIn("<img", html)
+
+    def test_class_planner_and_clock(self):
+        subprocess.run(["node", "tests/planner.js"], cwd=ROOT, check=True)
