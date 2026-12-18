@@ -164,6 +164,7 @@ function schedulePlanSave(message = "已自動儲存。") {
       setPlannerStatus(message);
     } catch (error) {
       setPlannerStatus("本機儲存失敗，請先匯出 JSON 備份。");
+      if (state.mode === "index") window.alert(state.plannerStatus);
     }
     els.plannerView.querySelector(".planner-status").textContent = state.plannerStatus;
   }, 160);
@@ -276,6 +277,7 @@ function renderList(exercises) {
   els.exerciseList.innerHTML = "";
   if (!exercises.length) {
     state.selectedId = "";
+    state.detailOpen = false;
     els.exerciseList.innerHTML = `<div class="empty-state">沒有符合條件的動作</div>`;
     return;
   }
@@ -309,13 +311,8 @@ function renderList(exercises) {
       closeLightbox();
       render();
     });
-    row.querySelector(".row-add").addEventListener("click", () => {
-      addExerciseToPlan(exercise.id);
-      state.mode = "planner";
-      state.plannerTab = "edit";
-      state.detailOpen = false;
-      closeLightbox();
-      render();
+    row.querySelector(".row-add").addEventListener("click", (event) => {
+      addExerciseToPlan(exercise.id, event.currentTarget);
     });
     els.exerciseList.appendChild(row);
   });
@@ -338,11 +335,12 @@ function renderDetail() {
     return;
   }
 
-  const metadata = [...new Set([exercise.sourceLabel, exercise.difficulty, exercise.equipment, exercise.pageLabel])];
-  const tags = exercise.tags.filter((tag) => !metadata.includes(tag)).map((tag) => {
+  const metadata = new Set([exercise.sourceLabel, exercise.difficulty, exercise.equipment, exercise.pageLabel]);
+  const tagRank = (tag) => tag === state.tag ? 0 : metadata.has(tag) ? 2 : 1;
+  const tags = [...exercise.tags].sort((a, b) => tagRank(a) - tagRank(b)).map((tag) => {
     const active = state.tag === tag ? " is-active" : "";
     return `<button type="button" class="tag-button${active}" data-tag="${escapeAttr(tag)}">${escapeHtml(tag)}</button>`;
-  }).join("");
+  });
 
   const images = exercise.images.map((src, index) => `
     <figure class="figure">
@@ -361,18 +359,22 @@ function renderDetail() {
   els.exerciseDetail.innerHTML = `
     <div class="detail-head">
       <button type="button" class="detail-close" aria-label="關閉詳情">×</button>
-      <div class="detail-kicker">
-        ${metadata.map((label) => exercise.tags.includes(label)
-          ? `<button type="button" class="tag-button meta-chip${state.tag === label ? " is-active" : ""}" data-tag="${escapeAttr(label)}">${escapeHtml(label)}</button>`
-          : `<span class="meta-chip">${escapeHtml(label)}</span>`).join("")}
-      </div>
       <div class="detail-title-row">
         <h2>${escapeHtml(exercise.title)}</h2>
         <button class="detail-add" type="button" aria-label="加入 ${escapeAttr(exercise.title)} 到課表" title="加入課表">+</button>
       </div>
       ${exercise.english ? `<p class="english-title">${escapeHtml(exercise.english)}</p>` : ""}
-      <p class="summary">${escapeHtml(exercise.summary || "")}</p>
-      <div class="detail-tags">${tags}</div>
+      <div class="detail-kicker"><span class="detail-feedback" role="status"></span>${escapeHtml([...metadata].filter(Boolean).join(" · "))}</div>
+    </div>
+
+    <div class="image-grid">${images}</div>
+    <p class="summary">${escapeHtml(exercise.summary || "")}</p>
+    <div class="detail-tags">
+      ${tags.slice(0, 2).join("")}
+      ${tags.length > 2 ? `<details>
+        <summary class="tag-button">更多 +${tags.length - 2}</summary>
+        ${tags.slice(2).join("")}
+      </details>` : ""}
     </div>
 
     <div class="detail-grid">
@@ -390,8 +392,6 @@ function renderDetail() {
       </section>
       ${supportSections}
     </div>
-
-    <div class="image-grid">${images}</div>
   `;
 
   els.exerciseDetail.querySelectorAll("[data-tag]").forEach((tagButton) => {
@@ -419,13 +419,8 @@ function renderDetail() {
     render();
   });
 
-  els.exerciseDetail.querySelector(".detail-add")?.addEventListener("click", () => {
-    addExerciseToPlan(exercise.id);
-    state.mode = "planner";
-    state.plannerTab = "edit";
-    state.detailOpen = false;
-    closeLightbox();
-    render();
+  els.exerciseDetail.querySelector(".detail-add").addEventListener("click", (event) => {
+    addExerciseToPlan(exercise.id, event.currentTarget);
   });
 }
 
@@ -443,12 +438,24 @@ function planItem(exercise, minutes = "") {
   };
 }
 
-function addExerciseToPlan(exerciseId) {
+function addExerciseToPlan(exerciseId, trigger) {
   const exercise = byId.get(exerciseId);
-  if (!exercise) return;
+  if (!exercise || trigger.hasAttribute("aria-disabled")) return;
   state.plan.items.push(planItem(exercise));
   setPlannerStatus(`已加入「${exercise.title}」。`);
-  schedulePlanSave(`已加入「${exercise.title}」。`);
+  schedulePlanSave(state.plannerStatus);
+  renderPlannerCount();
+  renderPlanner();
+  const label = trigger.textContent;
+  const feedback = trigger.closest(".detail")?.querySelector(".detail-feedback");
+  if (feedback) feedback.textContent = "已加入 · ";
+  trigger.textContent = feedback ? "✓" : "已加入";
+  trigger.setAttribute("aria-disabled", "true");
+  window.setTimeout(() => {
+    trigger.textContent = label;
+    trigger.removeAttribute("aria-disabled");
+    if (feedback) feedback.textContent = "";
+  }, 1000);
 }
 
 function renderDuration() {
@@ -715,7 +722,7 @@ function updatePlanItem(itemId, field, value) {
   }
   if (field === "minutes") {
     els.plannerView.querySelector(".duration-card").innerHTML = renderDuration();
-    els.plannerCount.textContent = `課表 ${planTotalMinutes()} 分`;
+    renderPlannerCount();
   }
 }
 
@@ -958,28 +965,52 @@ function showLightboxImage(delta) {
   renderLightbox();
 }
 
+function renderPlannerCount() {
+  els.plannerCount.textContent = `課表 ${state.plan.items.length} 動作 · ${planTotalMinutes()} 分`;
+}
+
 function renderStats(exercises) {
   els.exerciseCount.textContent = `${exercises.length} / ${data.exercises.length} 動作`;
   const muscleLabel = state.muscle === "all"
     ? "全部肌群"
     : data.muscleGroups.find((group) => group.key === state.muscle)?.label || "全部肌群";
   els.activeFilter.textContent = state.tag ? `${muscleLabel} · ${state.tag}` : muscleLabel;
-  els.plannerCount.textContent = `課表 ${planTotalMinutes()} 分`;
+  renderPlannerCount();
   els.indexModeButton.classList.toggle("is-active", state.mode === "index");
   els.plannerModeButton.classList.toggle("is-active", state.mode === "planner");
   els.indexModeButton.setAttribute("aria-pressed", String(state.mode === "index"));
   els.plannerModeButton.setAttribute("aria-pressed", String(state.mode === "planner"));
 }
 
+const mobileDetail = window.matchMedia("(max-width: 920px)");
+
+function syncDetailFocus() {
+  const open = mobileDetail.matches && document.body.classList.contains("detail-open");
+  const list = document.querySelector(".list-panel");
+  const wasOpen = list.inert;
+  list.inert = open;
+  document.querySelector(".app-header").inert = open;
+  document.querySelector(".sidebar").inert = open;
+  if (state.lightbox) return;
+  if (open) {
+    els.exerciseDetail.querySelector(".detail-close").focus();
+  } else if (wasOpen && state.mode === "index") {
+    els.exerciseList.querySelector(".is-active .row-select")?.focus({ preventScroll: true });
+  }
+}
+
+mobileDetail.addEventListener("change", syncDetailFocus);
+
 function render() {
   const exercises = filteredExercises();
   document.body.classList.toggle("planner-open", state.mode === "planner");
-  document.body.classList.toggle("detail-open", state.mode === "index" && state.detailOpen);
   renderMuscles();
   renderTags();
   renderActiveTags();
   renderList(exercises);
+  document.body.classList.toggle("detail-open", state.mode === "index" && state.detailOpen);
   renderDetail();
+  syncDetailFocus();
   renderPlanner();
   renderLightbox();
   renderStats(exercises);
