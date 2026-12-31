@@ -807,10 +807,6 @@ body.planner-open .planner-panel {
 }
 
 .planner-head {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 24px;
   margin-bottom: 12px;
 }
 
@@ -2000,9 +1996,18 @@ body.lightbox-open {
     height: 44px;
   }
 
+  body.planner-open #plannerCount,
   .planner-head {
-    align-items: center;
-    gap: 8px;
+    display: none;
+  }
+
+  .planner-status {
+    font-size: 13px;
+    margin-bottom: 8px;
+  }
+
+  .planner .class-tools {
+    margin-bottom: 10px;
   }
 
   .planner-actions {
@@ -2087,7 +2092,6 @@ body.lightbox-open {
     width: 56px;
   }
 
-  .planner-head h2,
   .print-title h2 {
     font-size: 28px;
   }
@@ -2546,14 +2550,17 @@ dialog summary {
 }
 
 @media (max-width: 760px) {
-  .class-tools .planner-actions {
+  .class-tools > .planner-actions {
     width: 100%;
   }
 
-  .class-tools .planner-action {
+  .class-tools > .planner-actions > button {
     flex: 1;
     padding: 4px 2px;
-    font-size: 12px;
+  }
+
+  .planner-more summary {
+    padding-inline: 8px;
   }
 
   .draft-layout, #lesson article {
@@ -2597,6 +2604,12 @@ dialog summary {
     padding: 0 4px;
     flex: 1;
     min-height: 46px;
+  }
+}
+
+@media (max-width: 420px) {
+  .class-tools button span {
+    display: none;
   }
 }
 

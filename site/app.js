@@ -356,7 +356,7 @@ function renderDetail() {
 
   els.exerciseDetail.innerHTML = `
     <div class="detail-nav">
-      <button type="button" class="detail-close">‹ 返回索引</button>
+      <button type="button" class="detail-close">‹ 返回${state.mode === "planner" ? "預覽" : "索引"}</button>
       <span class="detail-path">動作索引　/　${escapeHtml(exercise.title)}</span>
       <details class="chapters">
         <summary>章節</summary>
@@ -423,6 +423,7 @@ function renderDetail() {
     tagButton.addEventListener("click", () => {
       const tag = tagButton.getAttribute("data-tag") || "";
       state.tag = state.tag === tag ? "" : tag;
+      state.mode = "index";
       closeDetail();
     });
   });
@@ -462,7 +463,7 @@ function addExerciseToPlan(exerciseId, trigger) {
   if (!exercise || trigger.hasAttribute("aria-disabled")) return;
   state.plan.items.push(planItem(exercise));
   const rowAdd = trigger.matches(".row-add") ? trigger : els.exerciseList.querySelector(".is-active .row-add");
-  if (rowAdd) rowAdd.dataset.count = Number(rowAdd.dataset.count) + 1;
+  if (rowAdd && state.mode === "index") rowAdd.dataset.count = Number(rowAdd.dataset.count) + 1;
   setPlannerStatus(`已加入「${exercise.title}」。`);
   schedulePlanSave(state.plannerStatus);
   renderPlannerCount();
@@ -505,27 +506,25 @@ function renderPlanner() {
   `;
   els.plannerView.innerHTML = `
     <div class="planner-head">
-      <div>
-        <h2>排課表</h2>
-        <p class="planner-subtitle">課表自動儲存在此裝置。短課表可用連結分享。</p>
-      </div>
-      <details class="planner-more">
-        <summary class="planner-action">更多</summary>
-        <div class="planner-actions">
-        <button type="button" class="planner-action" data-planner-action="print">列印</button>
-        <button type="button" class="planner-action" data-planner-action="export">匯出 JSON</button>
-        <button type="button" class="planner-action" data-planner-action="import">匯入 JSON</button>
-        <button type="button" class="planner-action" data-planner-action="share">分享連結</button>
-        </div>
-      </details>
+      <h2>排課表</h2>
+      <p class="planner-subtitle">課表自動儲存在此裝置。短課表可用連結分享。</p>
     </div>
 
     <div class="class-tools">
       ${tabs}
       <div class="planner-actions">
-        <button class="planner-action" data-planner-action="assist">智慧排課助手</button>
-        <button class="planner-action" data-planner-action="balance" ${plan.items.length ? "" : "disabled"}>平均分配時間</button>
+        <button class="planner-action" data-planner-action="assist">智慧排課<span>助手</span></button>
+        <button class="planner-action" data-planner-action="balance" ${plan.items.length ? "" : "disabled"}>平均分配<span>時間</span></button>
         <button class="planner-action is-primary" data-planner-action="play" ${canPlay ? "" : "disabled"}>開始上課</button>
+        <details class="planner-more">
+          <summary class="planner-action">更多</summary>
+          <div class="planner-actions">
+            <button type="button" class="planner-action" data-planner-action="print">列印</button>
+            <button type="button" class="planner-action" data-planner-action="export">匯出 JSON</button>
+            <button type="button" class="planner-action" data-planner-action="import">匯入 JSON</button>
+            <button type="button" class="planner-action" data-planner-action="share">分享連結</button>
+          </div>
+        </details>
       </div>
     </div>
 
@@ -542,7 +541,7 @@ function renderPlanner() {
         <div class="duration-card" role="status">${renderDuration()}</div>
       </div>
 
-      <div class="planner-status" role="status">${escapeHtml(state.plannerStatus)}</div>
+      <div class="planner-status" role="status">${escapeHtml(state.plannerStatus || (mobileDetail.matches ? "課表自動儲存在此裝置。" : ""))}</div>
       ${plan.items.length ? `<details id="planAnalysis" ${showAnalysis ? "open" : ""}>
         <summary>課表分析<span>有排課提醒</span></summary>
         <div>${renderAnalysis(plan.items, plan.durationTarget)}</div>
@@ -599,52 +598,52 @@ function renderPlanItem(item, index, heading) {
     ${index ? `<div class="plan-transition">${renderSetupChange(state.plan.items[index - 1], item, true)}</div>` : ""}
     <article class="planner-item ${state.draggedItemId === item.id ? "is-dragging" : ""}" data-item-id="${escapeAttr(item.id)}" draggable="true">
       <details class="item-editor">
-      <summary>
-      <span class="planner-drag-row">
-        <span class="drag-handle" aria-hidden="true">⋮⋮</span>
-        <span class="planner-order">${index + 1}</span>
-      </span>
-      <span class="planner-item-main">
-        ${image ? `<img class="planner-thumb" loading="lazy" src="${escapeAttr(image)}" alt="">` : ""}
-        <span class="planner-item-copy">
-          <strong>${escapeHtml(title)}</strong>
-          <span>${escapeHtml(subtitle)}</span>
-          ${missing}
-        </span>
-      </span>
-      <span class="item-time">${durationMs(item) ? item.minutes + " 分" : "待填時間"}</span>
-      </summary>
-      <div class="planner-item-fields">
-        <label>
-          <span>分鐘</span>
-          <input type="number" min="0" step="any" required aria-invalid="${!durationMs(item)}" value="${escapeAttr(item.minutes)}" data-item-field="minutes">
-        </label>
-        ${select("phase", "課程階段", "未分類", planPhases)}
-        ${select("side", "練習側別", "未標示", planSides)}
-        <label class="planner-note-field">
-          <span>備註</span>
-          <textarea rows="2" data-item-field="note" placeholder="教學重點、節奏或限制">${escapeHtml(item.note)}</textarea>
-        </label>
-      </div>
-      <details class="advanced-fields">
-        <summary>進階欄位</summary>
-        <label>
-          <span>教學提示</span>
-          <textarea data-item-field="cues">${escapeHtml(item.cues)}</textarea>
-        </label>
-        <label>
-          <span>器材設定</span>
-          <textarea data-item-field="apparatusSetup">${escapeHtml(item.apparatusSetup)}</textarea>
-        </label>
-        <label>
-          <span>替代動作</span>
-          <textarea data-item-field="alternatives">${escapeHtml(item.alternatives)}</textarea>
-        </label>
-      </details>
-      <div class="planner-item-actions">
-        ${moveButtons(state.plan.items, index)}
-        <button type="button" data-planner-action="remove" data-item-id="${escapeAttr(item.id)}">移除</button>
-      </div>
+        <summary>
+          <span class="planner-drag-row">
+            <span class="drag-handle" aria-hidden="true">⋮⋮</span>
+            <span class="planner-order">${index + 1}</span>
+          </span>
+          <span class="planner-item-main">
+            ${image ? `<img class="planner-thumb" loading="lazy" src="${escapeAttr(image)}" alt="">` : ""}
+            <span class="planner-item-copy">
+              <strong>${escapeHtml(title)}</strong>
+              <span>${escapeHtml(subtitle)}</span>
+              ${missing}
+            </span>
+          </span>
+          <span class="item-time">${durationMs(item) ? item.minutes + " 分" : "待填時間"}</span>
+        </summary>
+        <div class="planner-item-fields">
+          <label>
+            <span>分鐘</span>
+            <input type="number" min="0" step="any" required aria-invalid="${!durationMs(item)}" value="${escapeAttr(item.minutes)}" data-item-field="minutes">
+          </label>
+          ${select("phase", "課程階段", "未分類", planPhases)}
+          ${select("side", "練習側別", "未標示", planSides)}
+          <label class="planner-note-field">
+            <span>備註</span>
+            <textarea rows="2" data-item-field="note" placeholder="教學重點、節奏或限制">${escapeHtml(item.note)}</textarea>
+          </label>
+        </div>
+        <details class="advanced-fields">
+          <summary>進階欄位</summary>
+          <label>
+            <span>教學提示</span>
+            <textarea data-item-field="cues">${escapeHtml(item.cues)}</textarea>
+          </label>
+          <label>
+            <span>器材設定</span>
+            <textarea data-item-field="apparatusSetup">${escapeHtml(item.apparatusSetup)}</textarea>
+          </label>
+          <label>
+            <span>替代動作</span>
+            <textarea data-item-field="alternatives">${escapeHtml(item.alternatives)}</textarea>
+          </label>
+        </details>
+        <div class="planner-item-actions">
+          ${moveButtons(state.plan.items, index)}
+          <button type="button" data-planner-action="remove" data-item-id="${escapeAttr(item.id)}">移除</button>
+        </div>
       </details>
     </article>
   `;
@@ -935,6 +934,7 @@ function handlePlannerAction(action, target) {
       render();
       return;
     }
+    if (mobileDetail.matches) return openDetail(exerciseId);
     state.mode = "index";
     if (!filteredExercises().some((exercise) => exercise.id === exerciseId)) {
       state.tag = "";
@@ -1095,11 +1095,13 @@ function syncDetailFocus() {
     els.exerciseDetail.querySelector(".detail-close").focus();
   } else if (wasOpen && state.mode === "index") {
     els.exerciseList.querySelector(".is-active .row-select")?.focus({ preventScroll: true });
+  } else if (wasOpen && state.mode === "planner") {
+    els.plannerView.querySelector(".planner-tab.is-active")?.focus({ preventScroll: true });
   }
 }
 
 function openDetail(id) {
-  if (mobileDetail.matches) history.pushState({ detail: id }, "");
+  if (mobileDetail.matches) history.pushState({ detail: id, mode: state.mode }, "");
   state.selectedId = id;
   state.detailOpen = true;
   closeLightbox();
@@ -1117,37 +1119,41 @@ function closeDetail() {
   render();
 }
 
-window.addEventListener("popstate", event => {
-  const id = event.state?.detail;
+function restoreDetail() {
+  const id = history.state?.detail;
   if (!id && !state.detailOpen) return;
   closeLightbox();
   state.detailOpen = Boolean(id);
   if (id) {
-    state.mode = "index";
+    state.mode = history.state.mode;
+    if (state.mode === "planner") state.plannerTab = "preview";
     state.selectedId = id;
   }
   render();
-});
+}
+
+window.addEventListener("popstate", restoreDetail);
 
 mobileDetail.addEventListener("change", () => {
   els.filterDrawer.close();
-  if (state.detailOpen && mobileDetail.matches && !history.state?.detail) {
-    history.pushState({ detail: state.selectedId }, "");
+  if (!mobileDetail.matches && history.state?.detail) return history.back();
+  if (state.detailOpen && mobileDetail.matches) {
+    history.pushState({ detail: state.selectedId, mode: state.mode }, "");
   }
   syncDetailFocus();
 });
 
 function render() {
   const exercises = filteredExercises();
-  document.body.classList.toggle("planner-open", state.mode === "planner");
+  document.body.classList.toggle("planner-open", state.mode === "planner" && !state.detailOpen);
   renderMuscles();
   renderTags();
   renderActiveTags();
-  renderList(exercises);
-  document.body.classList.toggle("detail-open", state.mode === "index" && state.detailOpen);
+  if (state.mode === "index") renderList(exercises);
+  document.body.classList.toggle("detail-open", state.detailOpen);
   renderDetail();
-  syncDetailFocus();
   renderPlanner();
+  syncDetailFocus();
   renderLightbox();
   renderStats(exercises);
 }
@@ -1233,6 +1239,9 @@ els.plannerModeButton.addEventListener("click", () => {
 });
 
 els.plannerView.addEventListener("click", (event) => {
+  if (!event.target.closest(".planner-more summary")) {
+    els.plannerView.querySelector(".planner-more").open = false;
+  }
   const actionTarget = event.target.closest("[data-planner-action]");
   if (!actionTarget) return;
   handlePlannerAction(actionTarget.dataset.plannerAction, actionTarget);
@@ -1366,6 +1375,12 @@ document.addEventListener("keydown", (event) => {
     }
   }
   if (event.key !== "Escape") return;
+  const more = els.plannerView.querySelector(".planner-more[open]");
+  if (more) {
+    more.open = false;
+    more.querySelector("summary").focus();
+    return;
+  }
   const chapters = els.exerciseDetail.querySelector(".chapters");
   if (chapters?.open) {
     chapters.open = false;
@@ -1404,4 +1419,5 @@ els.imageLightbox.addEventListener("touchend", (event) => {
   showLightboxImage(deltaX < 0 ? 1 : -1);
 }, { passive: true });
 
-render();
+if (history.state?.detail) restoreDetail();
+else render();
