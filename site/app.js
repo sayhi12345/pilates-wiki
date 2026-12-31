@@ -463,14 +463,14 @@ function renderDuration() {
   const target = Number(state.plan.durationTarget) || 0;
   const delta = target ? total - target : 0;
   const deltaText = target
-    ? delta === 0 ? "剛好符合目標" : `${Math.abs(delta)} 分鐘${delta > 0 ? "超過" : "未滿"}`
+    ? delta === 0 ? "符合目標" : `${delta > 0 ? "超出" : "還差"} ${Math.abs(delta)} 分鐘`
     : "未設定目標";
   return `<span>目前總長</span><strong>${total} 分鐘</strong><em>${deltaText}</em>`;
 }
 
 function renderPlanner() {
   const plan = state.plan;
-  const showAnalysis = document.getElementById("planAnalysis")?.open ?? true;
+  const showAnalysis = document.getElementById("planAnalysis")?.open ?? !mobileDetail.matches;
   const tabs = `
     <div class="planner-tabs" role="tablist" aria-label="排課表分頁">
       <button class="planner-tab ${state.plannerTab === "edit" ? "is-active" : ""}" type="button" data-planner-action="tab" data-tab="edit">課表</button>
@@ -480,15 +480,14 @@ function renderPlanner() {
   els.plannerView.innerHTML = `
     <div class="planner-head">
       <div>
-        <p class="eyebrow">Class Planner</p>
         <h2>排課表</h2>
-        <p class="planner-subtitle">本機自動儲存，可列印、匯出 JSON，短課表可產生分享連結。</p>
+        <p class="planner-subtitle">課表自動儲存在此裝置。短課表可用連結分享。</p>
       </div>
       <div class="planner-actions">
         <button type="button" class="planner-action" data-planner-action="print">列印</button>
         <button type="button" class="planner-action" data-planner-action="export">匯出 JSON</button>
         <button type="button" class="planner-action" data-planner-action="import">匯入 JSON</button>
-        <button type="button" class="planner-action is-primary" data-planner-action="share">分享連結</button>
+        <button type="button" class="planner-action" data-planner-action="share">分享連結</button>
       </div>
     </div>
 
@@ -497,7 +496,7 @@ function renderPlanner() {
       <div class="planner-actions">
         <button class="planner-action" data-planner-action="assist">智慧排課助手</button>
         <button class="planner-action" data-planner-action="balance" ${plan.items.length ? "" : "disabled"}>平均分配時間</button>
-        <button class="planner-action is-primary" data-planner-action="play" ${plan.items.length ? "" : "disabled"}>▶ 開始上課</button>
+        <button class="planner-action is-primary" data-planner-action="play" ${plan.items.length ? "" : "disabled"}>開始上課</button>
       </div>
     </div>
 
@@ -515,7 +514,7 @@ function renderPlanner() {
 
     <div class="planner-status" role="status">${escapeHtml(state.plannerStatus)}</div>
     ${plan.items.length ? `<details id="planAnalysis" ${showAnalysis ? "open" : ""}>
-      <summary>課表分析</summary>
+      <summary>課表分析<span>有排課提醒</span></summary>
       <div>${renderAnalysis(plan.items, plan.durationTarget)}</div>
     </details>` : ""}
 
