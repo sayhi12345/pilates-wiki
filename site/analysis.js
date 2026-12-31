@@ -19,6 +19,11 @@ function setupChange(current, next) {
   return { before, after, origin, destination, machineChanged };
 }
 
+function durationMs(item) {
+  const ms = Math.round(item.minutes * 60000);
+  return Number.isSafeInteger(ms) && ms > 0 ? ms : 0;
+}
+
 function analyzePlan(items, target) {
   const coverage = {};
   const minutes = { 暖身: 0, 主訓練: 0, 收操: 0, 未分類: 0 };
@@ -30,7 +35,7 @@ function analyzePlan(items, target) {
   items.forEach((item, i) => {
     const exercise = byId.get(item.exerciseId);
     minutes[item.phase || "未分類"] += Number(item.minutes) || 0;
-    if (!item.minutes) untimed++;
+    if (!durationMs(item)) untimed++;
     if (!exercise) unknown++;
     const change = setupChange(items[i - 1], item);
     if (change?.before && change.after) changes++;

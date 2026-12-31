@@ -6,46 +6,78 @@
     <title>普拉提器械動作索引</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+TC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Noto+Sans+TC:wght@400;500;600&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
     <header class="app-header">
-      <div>
-        <p class="eyebrow">STOTT PILATES</p>
-        <h1>普拉提器械動作索引</h1>
-      </div>
-      <div class="header-actions">
-        <nav class="mode-switch" aria-label="主要功能">
-          <button id="indexModeButton" class="mode-button is-active" type="button">動作索引</button>
-          <button id="plannerModeButton" class="mode-button" type="button">排課表</button>
-        </nav>
-        <div class="header-stats" aria-label="資料統計">
-          <span id="exerciseCount">0 動作</span>
-          <span id="activeFilter">全部肌群</span>
-          <span id="plannerCount" role="status">課表 0 動作 · 0 分</span>
+      <div class="brand">
+        <svg width="34" height="34" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+          <rect width="34" height="34" rx="9" fill="currentColor"/>
+          <g stroke="white" stroke-width="2.2" stroke-linecap="round">
+            <path d="M7 25h20M8 18c5 1 8 0 10-3l5-8M16 17l9 2"/>
+            <circle cx="9" cy="12" r="2.4"/>
+          </g>
+        </svg>
+        <div>
+          <p class="eyebrow">STOTT PILATES</p>
+          <h1>教練工作台</h1>
         </div>
       </div>
-    </header>
-
-    <main class="app-shell">
+      <nav class="mode-switch" aria-label="主要功能">
+        <button id="indexModeButton" class="mode-button is-active" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+          </svg>
+          動作索引
+        </button>
+        <button id="plannerModeButton" class="mode-button" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6m10-6v6M3 11h18M7 16h4"/>
+          </svg>
+          排課表
+        </button>
+      </nav>
+      <div id="plannerCount" role="status">課表 0 動作 · 0 分</div>
+      <dialog id="filterDrawer" aria-labelledby="filterTitle">
+        <form method="dialog">
+          <h2 id="filterTitle">篩選動作</h2>
+          <button type="submit" aria-label="關閉篩選">×</button>
+        </form>
+      </dialog>
       <aside class="sidebar" aria-label="索引">
         <section class="panel">
-          <div class="panel-title">肌群</div>
+          <div class="panel-title">肌群分類</div>
           <div id="muscleFilters" class="button-stack"></div>
         </section>
 
         <section class="panel">
-          <div class="panel-title">標籤</div>
+          <div class="panel-title">常用標籤</div>
           <div id="tagFilters" class="tag-cloud"></div>
         </section>
       </aside>
+    </header>
 
+    <main class="app-shell">
       <section class="list-panel" aria-label="動作列表">
+        <div class="list-heading">
+          <h2>動作索引</h2>
+          <span id="exerciseCount" role="status"></span>
+        </div>
         <div class="search-row">
-          <input id="searchInput" type="search" placeholder="搜尋動作" aria-label="搜尋動作、器械、標籤" autocomplete="off">
+          <button id="openFilters" type="button" aria-haspopup="dialog" aria-controls="filterDrawer">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+              <path d="M3 6h18M3 12h18M3 18h18"/>
+            </svg>
+            篩選
+          </button>
+          <label class="search-field">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input id="searchInput" type="search" placeholder="搜尋動作" aria-label="搜尋動作、器械、標籤" autocomplete="off">
+          </label>
           <select id="sourceFilter" aria-label="來源">
-            <option value="all">全部</option>
+            <option value="all">全部器械</option>
             <option value="beginner">凱迪拉克初級</option>
             <option value="intermediate_advanced">凱迪拉克中高階</option>
             <option value="reformer_beginner">塑身機初級</option>
@@ -53,8 +85,10 @@
             <option value="chair">平衡椅</option>
           </select>
         </div>
-        <div id="activeTags" class="active-tags"></div>
-        <div id="mobileTagFilters" class="mobile-tag-cloud" aria-label="標籤"></div>
+        <div class="filter-summary">
+          <span id="activeFilter">全部肌群</span>
+          <div id="activeTags" class="active-tags"></div>
+        </div>
         <div id="exerciseList" class="exercise-list"></div>
       </section>
 

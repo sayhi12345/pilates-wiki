@@ -169,6 +169,8 @@ function renderDraft() {
           <details><summary>器材設定</summary>${renderProse(e.setup)}</details>
         </div>
         <label><input type="checkbox" aria-label="鎖定第 ${i + 1} 個動作" ${item.locked ? "checked" : ""}>鎖定</label>
+        ${draft[i - 1]?.phase === item.phase || draft[i + 1]?.phase === item.phase
+          ? `<div class="planner-item-actions">${moveButtons(draft, i, true)}</div>` : ""}
       </div>`;
   }).join("");
   if (applyDraft.disabled) return;
@@ -192,6 +194,7 @@ draftList.addEventListener("change", event => {
 applyDraft.addEventListener("click", () => {
   if (state.plan.items.length && !window.confirm("套用草稿會取代目前課表與備註。確認取代？")) return;
   const { minutes, machine, level, people } = options;
+  removedItem = null;
   state.plan = {
     ...createDefaultPlan(), title: `${machine}${level} · ${people === 1 ? "一對一" : people + " 人課"} · ${minutes} 分鐘`,
     durationTarget: minutes,
@@ -266,8 +269,8 @@ function announce(text) {
 
 function startClass() {
   const items = state.plan.items;
-  const durations = items.map(item => Math.round(item.minutes * 60000));
-  const invalid = durations.findIndex(ms => !Number.isSafeInteger(ms) || ms <= 0);
+  const durations = items.map(durationMs);
+  const invalid = durations.indexOf(0);
   if (invalid !== -1) {
     window.alert(`請先設定第 ${invalid + 1} 個動作的有效分鐘數，或選「平均分配時間」。`);
     return;

@@ -63,13 +63,37 @@ assert.equal(session.index, 3);
 assert.equal(clockText(session.left), "00:00");
 
 const app = fs.readFileSync("site/app.js", "utf8");
-eval(app.slice(app.indexOf("function shortMuscleLabel"), app.indexOf("function filteredExercises")));
 eval(fs.readFileSync("site/analysis.js", "utf8"));
+eval(app.slice(app.indexOf("function planTotalMinutes"), app.indexOf("function setPlannerStatus")));
+eval(app.slice(app.indexOf("function renderDuration"), app.indexOf("function renderPlanner()")));
+const state = { plan: { items: [{ minutes: 30 }, { minutes: "" }], durationTarget: 30 } };
+assert.match(renderDuration(), /1 項待填時間/);
+assert.doesNotMatch(renderDuration(), /符合目標/);
+for (const minutes of [0, -1, 1e-8, 1e20]) {
+  state.plan.items[1].minutes = minutes;
+  assert.match(renderDuration(), /1 項待填時間/);
+  assert.equal(durationMs({ minutes }), 0);
+}
+assert.equal(durationMs({ minutes: 0.5 }), 30000);
+state.plan.items[1].minutes = 5;
+assert.match(renderDuration(), /超出 5 分鐘/);
+state.plan.durationTarget = 35;
+assert.match(renderDuration(), /符合目標/);
+assert.match(renderDuration(), /value="35" max="35"/);
+state.plan.durationTarget = 0;
+assert.doesNotMatch(renderDuration(), /<progress/);
+
+eval(app.slice(app.indexOf("function shortMuscleLabel"), app.indexOf("function filteredExercises")));
 const step = { exerciseId: "chair-side-step-down", minutes: 4, phase: "主訓練" };
 const left = { ...step, side: "左側" };
 const right = { ...step, side: "右側" };
 const warm = { exerciseId: "reformer_beginner-footwork", minutes: 2, phase: "暖身" };
 const cool = { exerciseId: "reformer_beginner-adductor-stretch", minutes: 1, phase: "收操" };
+eval(app.slice(app.indexOf("function phaseHeadings"), app.indexOf("function renderPlanEditor")));
+assert.deepEqual(phaseHeadings([warm, left, right, cool, left]), [
+  "暖身 · 2 分", "主訓練 · 8 分", "", "收操 · 1 分", "主訓練 · 4 分",
+]);
+assert.deepEqual(phaseHeadings([{ minutes: "" }, { minutes: 4 }]), ["未分類 · 4 分", ""]);
 const report = analyzePlan([warm, left, right, cool], 9);
 assert.equal(report.coverage.core, 2);
 assert.equal(report.coverage.hips_legs, 4);
